@@ -9,10 +9,16 @@ export default function Modal({
   onClose,
   dismissible = true,
   size = "auth",
+  active = true,
+  stacked = false,
 }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+
     const previousFocus = document.activeElement;
     const dialog = dialogRef.current;
     const focusableElements = () =>
@@ -57,11 +63,13 @@ export default function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       previousFocus?.focus?.();
     };
-  }, [dismissible, onClose]);
+  }, [active, dismissible, onClose]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-white/40 p-4 backdrop-blur-md"
+      className={`fixed inset-0 ${
+        stacked ? "z-[60]" : "z-50"
+      } flex items-center justify-center bg-white/40 p-4 backdrop-blur-md`}
       onClick={(event) => {
         if (dismissible && event.target === event.currentTarget) {
           onClose();
@@ -71,10 +79,12 @@ export default function Modal({
       <section
         ref={dialogRef}
         aria-labelledby={labelledBy}
-        aria-modal="true"
+        aria-modal={active ? "true" : undefined}
+        aria-hidden={!active || undefined}
         className={`max-h-[calc(100dvh-32px)] w-full ${
           size === "profile" ? "max-w-[376px]" : "max-w-[480px]"
         } overflow-y-auto rounded-3xl border border-border bg-surface shadow-xl shadow-black/10 focus:outline-none`}
+        inert={!active}
         role="dialog"
         tabIndex={-1}
       >

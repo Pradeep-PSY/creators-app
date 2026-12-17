@@ -54,13 +54,28 @@ export function AuthFlowProvider({ children }) {
     setState((currentState) => ({ ...currentState, mobile }));
   }
 
+  function setProfileDraft(profileDraft) {
+    setState((currentState) => ({
+      ...currentState,
+      profileDraft: { ...currentState.profileDraft, ...profileDraft },
+    }));
+  }
+
   function reset() {
     setState({ ...initialState, profileDraft: {} });
   }
 
   return (
     <AuthFlowContext.Provider
-      value={{ ...state, goTo, completeAuth, setEmailStatus, setMobile, reset }}
+      value={{
+        ...state,
+        goTo,
+        completeAuth,
+        setEmailStatus,
+        setMobile,
+        setProfileDraft,
+        reset,
+      }}
     >
       {children}
     </AuthFlowContext.Provider>

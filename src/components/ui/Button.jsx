@@ -1,5 +1,7 @@
 const variants = {
   primary: "border border-transparent bg-ink-strong text-surface",
+  accent: "border border-transparent bg-accent text-surface",
+  ghost: "border border-transparent bg-transparent text-ink-muted hover:bg-surface-soft",
   soft: "border border-border bg-surface-soft text-ink-strong",
   attention: "border border-transparent bg-btn-attention text-surface",
 };

@@ -48,6 +48,40 @@
 
 :root {
   font-family: var(--font-inter);
+}
+
+.crop-aperture {
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%);
+}
+
+.crop-zoom-slider {
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-border-soft);
+}
+
+.crop-zoom-slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  appearance: none;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-avatar-bg);
+}
+
+.crop-zoom-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-border-soft);
+}
+
+.crop-zoom-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-avatar-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
