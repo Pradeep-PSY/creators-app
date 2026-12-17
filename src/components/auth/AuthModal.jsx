@@ -1,7 +1,12 @@
 import { useState } from "react";
+import { checkEmail } from "../../lib/mockApi.js";
+import { isValidEmail } from "../../lib/validators.js";
+import { useAuthFlow } from "../../context/AuthFlowContext.jsx";
 import Button from "../ui/Button.jsx";
+import InlineError from "../ui/InlineError.jsx";
 import Modal from "../ui/Modal.jsx";
 import TextInput from "../ui/TextInput.jsx";
+import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
 
 function PhoneIcon() {
   return (
@@ -67,60 +72,119 @@ function AppleIcon() {
 
 export default function AuthModal({ onClose }) {
   const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [isChecking, setIsChecking] = useState(false);
+  const { step, goTo, completeAuth, setEmailStatus } = useAuthFlow();
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (isChecking) {
+      return;
+    }
+
+    const submittedEmail = email.trim();
+    if (!isValidEmail(submittedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    setError("");
+    setIsChecking(true);
+    try {
+      const { exists } = await checkEmail(submittedEmail);
+      setEmailStatus(submittedEmail, exists);
+      goTo(exists ? "login" : "signup");
+    } finally {
+      setIsChecking(false);
+    }
+  }
 
   return (
-    <Modal labelledBy="auth-modal-title" onClose={onClose}>
-      <div className="px-6 pb-6 pt-8 sm:px-10 sm:pb-6 sm:pt-9">
-        <div
-          aria-hidden="true"
-          className="auth-logo-checkerboard mx-auto h-14 w-14 rounded-full"
-        />
-        <h1
-          className="mt-5 text-center font-geist text-2xl font-semibold leading-8 text-ink"
-          id="auth-modal-title"
-        >
-          Welcome to Creators.app
-        </h1>
-        <p className="mt-2 text-center font-geist text-[15px] leading-5 text-ink-muted">
-          Please sign in or sign up below.
-        </p>
+    <Modal
+      key={step}
+      labelledBy={
+        step === "email" ? "auth-modal-title" : "auth-temp-step-title"
+      }
+      onClose={onClose}
+    >
+      {step === "email" ? (
+        <>
+          <div className="px-6 pb-6 pt-8 sm:px-10 sm:pb-6 sm:pt-9">
+            <div
+              aria-hidden="true"
+              className="auth-logo-checkerboard mx-auto h-14 w-14 rounded-full"
+            />
+            <h1
+              className="mt-5 text-center font-geist text-2xl font-semibold leading-8 text-ink"
+              id="auth-modal-title"
+            >
+              Welcome to Creators.app
+            </h1>
+            <p className="mt-2 text-center font-geist text-[15px] leading-5 text-ink-muted">
+              Please sign in or sign up below.
+            </p>
 
-        <div className="mt-4">
-          <TextInput
-            autoComplete="email"
-            autoFocus
-            className="font-geist"
-            label="Email"
-            labelAction={
-              <button
-                className="inline-flex min-h-10 items-center gap-2 rounded-md font-geist text-sm font-semibold text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-strong focus-visible:ring-offset-2"
-                type="button"
+            <form
+              className="mt-4"
+              noValidate
+              onSubmit={handleSubmit}
+            >
+              <TextInput
+                autoComplete="email"
+                autoFocus
+                className="font-geist"
+                error={error}
+                label="Email"
+                labelAction={
+                  <button
+                    className="inline-flex min-h-10 items-center gap-2 rounded-md font-geist text-sm font-semibold text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-strong focus-visible:ring-offset-2"
+                    onClick={() => goTo("mobile")}
+                    type="button"
+                  >
+                    <PhoneIcon />
+                    Use Mobile Number
+                  </button>
+                }
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError("");
+                }}
+                placeholder="you@email.com"
+                type="email"
+                value={email}
+              />
+              <Button
+                className="mt-4 h-10 font-geist"
+                disabled={email.length === 0 || isChecking}
+                type="submit"
               >
-                <PhoneIcon />
-                Use Mobile Number
-              </button>
-            }
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@email.com"
-            type="email"
-            value={email}
-          />
-          <Button className="mt-4 h-10 font-geist" disabled>
-            Continue with Email
-          </Button>
-        </div>
-      </div>
+                Continue with Email
+              </Button>
+            </form>
+          </div>
 
-      <div className="flex flex-col gap-2 border-t border-border-soft px-6 py-6 sm:px-10 sm:pb-9 sm:pt-7">
-        <Button className="h-10 font-geist" variant="soft">
-          <GoogleIcon />
-          Sign in with Google
-        </Button>
-        <Button className="h-10 font-geist" variant="soft">
-          <AppleIcon />
-          Sign in with Apple
-        </Button>
-      </div>
+          <div className="flex flex-col gap-2 border-t border-border-soft px-6 py-6 sm:px-10 sm:pb-9 sm:pt-7">
+            <Button
+              className="h-10 font-geist"
+              onClick={() => completeAuth("google")}
+              variant="soft"
+            >
+              <GoogleIcon />
+              Sign in with Google
+            </Button>
+            <Button
+              className="h-10 font-geist"
+              onClick={() => completeAuth("apple")}
+              variant="soft"
+            >
+              <AppleIcon />
+              Sign in with Apple
+            </Button>
+          </div>
+        </>
+      ) : (
+        <TempStepPlaceholder step={step} />
+      )}
     </Modal>
   );
 }

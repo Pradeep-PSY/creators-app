@@ -1,11 +1,16 @@
 import { useCallback, useState } from "react";
 import AuthModal from "../components/auth/AuthModal.jsx";
+import { useAuthFlow } from "../context/AuthFlowContext.jsx";
 
 const navigationItems = ["Nav 1", "Nav 2", "Nav 3", "Nav 4"];
 
 export default function LandingPage() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const openAuth = () => setIsAuthOpen(true);
+  const { reset } = useAuthFlow();
+  const openAuth = () => {
+    reset();
+    setIsAuthOpen(true);
+  };
   const closeAuth = useCallback(() => setIsAuthOpen(false), []);
 
   return (

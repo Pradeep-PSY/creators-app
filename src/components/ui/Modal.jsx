@@ -14,7 +14,7 @@ export default function Modal({ children, labelledBy, onClose }) {
 
     const initialFocus =
       dialog.querySelector("input:not(:disabled)") || focusableElements()[0];
-    initialFocus?.focus();
+    (initialFocus || dialog).focus();
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {

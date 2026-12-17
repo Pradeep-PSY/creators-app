@@ -42,13 +42,21 @@ export function AuthFlowProvider({ children }) {
     }));
   }
 
+  function setEmailStatus(email, isExistingUser) {
+    setState((currentState) => ({
+      ...currentState,
+      email,
+      isExistingUser,
+    }));
+  }
+
   function reset() {
     setState({ ...initialState, profileDraft: {} });
   }
 
   return (
     <AuthFlowContext.Provider
-      value={{ ...state, goTo, completeAuth, reset }}
+      value={{ ...state, goTo, completeAuth, setEmailStatus, reset }}
     >
       {children}
     </AuthFlowContext.Provider>
