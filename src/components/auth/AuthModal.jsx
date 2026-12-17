@@ -11,6 +11,7 @@ import ForgotResetStep from "./ForgotResetStep.jsx";
 import ForgotSentStep from "./ForgotSentStep.jsx";
 import LoginStep from "./LoginStep.jsx";
 import MobileStep from "./MobileStep.jsx";
+import OtpStep from "./OtpStep.jsx";
 import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
 
 function PhoneIcon() {
@@ -79,6 +80,7 @@ export default function AuthModal({ onClose }) {
   const {
     step,
     email: authEmail,
+    mobile: authMobile,
     goTo,
     completeAuth,
     setEmailStatus,
@@ -138,7 +140,9 @@ export default function AuthModal({ onClose }) {
                 ? "forgot-sent-title"
                 : step === "forgot-reset"
                   ? "forgot-reset-title"
-                  : "auth-temp-step-title"
+                  : step === "otp"
+                    ? "otp-step-title"
+                    : "auth-temp-step-title"
       }
       onClose={onClose}
     >
@@ -250,6 +254,8 @@ export default function AuthModal({ onClose }) {
           onEditEmail={() => goTo("email")}
           onSent={() => goTo("forgot-sent")}
         />
+      ) : step === "otp" ? (
+        <OtpStep mobile={authMobile} onBack={() => goTo("mobile")} />
       ) : (
         <TempStepPlaceholder step={step} />
       )}

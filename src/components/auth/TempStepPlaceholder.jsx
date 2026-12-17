@@ -1,5 +1,4 @@
 const stepLabels = {
-  otp: "TEMP: otp step (Phase 7)",
   profile: "TEMP: profile step (Phase 8)",
 };
 
