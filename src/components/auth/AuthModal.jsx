@@ -7,6 +7,8 @@ import InlineError from "../ui/InlineError.jsx";
 import Modal from "../ui/Modal.jsx";
 import TextInput from "../ui/TextInput.jsx";
 import CreateAccountStep from "./CreateAccountStep.jsx";
+import ForgotResetStep from "./ForgotResetStep.jsx";
+import ForgotSentStep from "./ForgotSentStep.jsx";
 import LoginStep from "./LoginStep.jsx";
 import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
 
@@ -112,7 +114,11 @@ export default function AuthModal({ onClose }) {
             ? "login-step-title"
             : step === "signup"
               ? "create-account-step-title"
-              : "auth-temp-step-title"
+              : step === "forgot-sent"
+                ? "forgot-sent-title"
+                : step === "forgot-reset"
+                  ? "forgot-reset-title"
+                  : "auth-temp-step-title"
       }
       onClose={onClose}
     >
@@ -191,12 +197,26 @@ export default function AuthModal({ onClose }) {
         <LoginStep
           email={authEmail}
           onBack={() => goTo("email")}
-          onForgot={() => undefined}
+          onForgot={() => goTo("forgot-sent")}
         />
       ) : step === "signup" ? (
         <CreateAccountStep
           email={authEmail}
           onBack={() => goTo("email")}
+        />
+      ) : step === "forgot-sent" ? (
+        <ForgotSentStep
+          email={authEmail}
+          onBack={() => goTo("login")}
+          onEditEmail={() => goTo("email")}
+          onResend={() => goTo("forgot-reset")}
+        />
+      ) : step === "forgot-reset" ? (
+        <ForgotResetStep
+          email={authEmail}
+          onBack={() => goTo("forgot-sent")}
+          onEditEmail={() => goTo("email")}
+          onSent={() => goTo("forgot-sent")}
         />
       ) : (
         <TempStepPlaceholder step={step} />
