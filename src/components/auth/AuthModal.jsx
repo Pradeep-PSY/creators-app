@@ -6,6 +6,7 @@ import Button from "../ui/Button.jsx";
 import InlineError from "../ui/InlineError.jsx";
 import Modal from "../ui/Modal.jsx";
 import TextInput from "../ui/TextInput.jsx";
+import CreateAccountStep from "./CreateAccountStep.jsx";
 import LoginStep from "./LoginStep.jsx";
 import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
 
@@ -109,7 +110,9 @@ export default function AuthModal({ onClose }) {
           ? "auth-modal-title"
           : step === "login"
             ? "login-step-title"
-            : "auth-temp-step-title"
+            : step === "signup"
+              ? "create-account-step-title"
+              : "auth-temp-step-title"
       }
       onClose={onClose}
     >
@@ -189,6 +192,11 @@ export default function AuthModal({ onClose }) {
           email={authEmail}
           onBack={() => goTo("email")}
           onForgot={() => undefined}
+        />
+      ) : step === "signup" ? (
+        <CreateAccountStep
+          email={authEmail}
+          onBack={() => goTo("email")}
         />
       ) : (
         <TempStepPlaceholder step={step} />

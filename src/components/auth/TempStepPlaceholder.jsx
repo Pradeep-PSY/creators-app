@@ -1,5 +1,4 @@
 const stepLabels = {
-  signup: "TEMP: signup step (Phase 4)",
   mobile: "TEMP: mobile step (Phase 6)",
   profile: "TEMP: profile step (Phase 8)",
 };
