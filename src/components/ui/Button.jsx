@@ -1,6 +1,7 @@
 const variants = {
   primary: "border border-transparent bg-ink-strong text-surface",
   soft: "border border-border bg-surface-soft text-ink-strong",
+  attention: "border border-transparent bg-btn-attention text-surface",
 };
 
 export default function Button({

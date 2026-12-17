@@ -1,7 +1,12 @@
-export default function InlineError({ children, id }) {
+const variants = {
+  default: "mt-2 text-danger",
+  photo: "mt-4 justify-center text-center text-danger-text-dark",
+};
+
+export default function InlineError({ children, id, variant = "default" }) {
   return (
     <p
-      className="mt-2 flex items-center gap-2 text-[13px] leading-4 text-danger"
+      className={`flex items-center gap-2 text-[13px] leading-4 ${variants[variant]}`}
       id={id}
       role="alert"
     >
