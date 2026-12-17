@@ -1,5 +1,5 @@
 const stepLabels = {
-  mobile: "TEMP: mobile step (Phase 6)",
+  otp: "TEMP: otp step (Phase 7)",
   profile: "TEMP: profile step (Phase 8)",
 };
 

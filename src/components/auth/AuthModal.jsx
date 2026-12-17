@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { checkEmail } from "../../lib/mockApi.js";
-import { isValidEmail } from "../../lib/validators.js";
+import { checkEmail, sendOtp } from "../../lib/mockApi.js";
+import { isValidEmail, isValidIndianMobile } from "../../lib/validators.js";
 import { useAuthFlow } from "../../context/AuthFlowContext.jsx";
 import Button from "../ui/Button.jsx";
 import InlineError from "../ui/InlineError.jsx";
@@ -10,6 +10,7 @@ import CreateAccountStep from "./CreateAccountStep.jsx";
 import ForgotResetStep from "./ForgotResetStep.jsx";
 import ForgotSentStep from "./ForgotSentStep.jsx";
 import LoginStep from "./LoginStep.jsx";
+import MobileStep from "./MobileStep.jsx";
 import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
 
 function PhoneIcon() {
@@ -71,14 +72,17 @@ function AppleIcon() {
 
 export default function AuthModal({ onClose }) {
   const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
   const [error, setError] = useState("");
   const [isChecking, setIsChecking] = useState(false);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
   const {
     step,
     email: authEmail,
     goTo,
     completeAuth,
     setEmailStatus,
+    setMobile: setAuthMobile,
   } = useAuthFlow();
 
   async function handleSubmit(event) {
@@ -104,11 +108,27 @@ export default function AuthModal({ onClose }) {
     }
   }
 
+  async function handleMobileSubmit(event) {
+    event.preventDefault();
+    if (!isValidIndianMobile(mobile) || isSendingOtp) {
+      return;
+    }
+
+    setIsSendingOtp(true);
+    try {
+      await sendOtp(mobile);
+      setAuthMobile(mobile);
+      goTo("otp");
+    } finally {
+      setIsSendingOtp(false);
+    }
+  }
+
   return (
     <Modal
       key={step}
       labelledBy={
-        step === "email"
+        step === "email" || step === "mobile"
           ? "auth-modal-title"
           : step === "login"
             ? "login-step-title"
@@ -122,7 +142,7 @@ export default function AuthModal({ onClose }) {
       }
       onClose={onClose}
     >
-      {step === "email" ? (
+      {step === "email" || step === "mobile" ? (
         <>
           <div className="px-6 pb-6 pt-8 sm:px-10 sm:pb-6 sm:pt-9">
             <div
@@ -139,59 +159,71 @@ export default function AuthModal({ onClose }) {
               Please sign in or sign up below.
             </p>
 
-            <form className="mt-4" noValidate onSubmit={handleSubmit}>
-              <TextInput
-                autoComplete="email"
-                autoFocus
-                className="font-geist"
-                error={error}
-                label="Email"
-                labelAction={
-                  <button
-                    className="inline-flex min-h-10 items-center gap-2 rounded-md font-geist text-sm font-semibold text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-strong focus-visible:ring-offset-2"
-                    onClick={() => goTo("mobile")}
-                    type="button"
-                  >
-                    <PhoneIcon />
-                    Use Mobile Number
-                  </button>
-                }
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setError("");
-                }}
-                placeholder="you@email.com"
-                type="email"
-                value={email}
+            {step === "email" ? (
+              <form className="mt-4" noValidate onSubmit={handleSubmit}>
+                <TextInput
+                  autoComplete="email"
+                  autoFocus
+                  className="font-geist"
+                  error={error}
+                  label="Email"
+                  labelAction={
+                    <button
+                      className="inline-flex min-h-10 items-center gap-2 rounded-md font-geist text-sm font-semibold text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-strong focus-visible:ring-offset-2"
+                      onClick={() => goTo("mobile")}
+                      type="button"
+                    >
+                      <PhoneIcon />
+                      Use Mobile Number
+                    </button>
+                  }
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setError("");
+                  }}
+                  placeholder="you@email.com"
+                  type="email"
+                  value={email}
+                />
+                <Button
+                  className="mt-4 h-10 font-geist"
+                  disabled={email.length === 0 || isChecking}
+                  type="submit"
+                >
+                  Continue with Email
+                </Button>
+              </form>
+            ) : (
+              <MobileStep
+                isSubmitting={isSendingOtp}
+                onChange={setMobile}
+                onSubmit={handleMobileSubmit}
+                onUseEmail={() => goTo("email")}
+                value={mobile}
               />
-              <Button
-                className="mt-4 h-10 font-geist"
-                disabled={email.length === 0 || isChecking}
-                type="submit"
-              >
-                Continue with Email
-              </Button>
-            </form>
+            )}
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-border-soft px-6 py-6 sm:px-10 sm:pb-9 sm:pt-7">
-            <Button
-              className="h-10 font-geist"
-              onClick={() => completeAuth("google")}
-              variant="soft"
-            >
-              <GoogleIcon />
-              Sign in with Google
-            </Button>
-            <Button
-              className="h-10 font-geist"
-              onClick={() => completeAuth("apple")}
-              variant="soft"
-            >
-              <AppleIcon />
-              Sign in with Apple
-            </Button>
-          </div>
+          {step === "email" ? (
+            <div className="flex flex-col gap-2 border-t border-border-soft px-6 py-6 sm:px-10 sm:pb-9 sm:pt-7">
+              <Button
+                className="h-10 font-geist"
+                onClick={() => completeAuth("google")}
+                variant="soft"
+              >
+                <GoogleIcon />
+                Sign in with Google
+              </Button>
+              <Button
+                className="h-10 font-geist"
+                onClick={() => completeAuth("apple")}
+                variant="soft"
+              >
+                <AppleIcon />
+                Sign in with Apple
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : step === "login" ? (
         <LoginStep
