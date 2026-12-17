@@ -6,16 +6,12 @@ import Button from "../ui/Button.jsx";
 import InlineError from "../ui/InlineError.jsx";
 import Modal from "../ui/Modal.jsx";
 import TextInput from "../ui/TextInput.jsx";
+import LoginStep from "./LoginStep.jsx";
 import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
 
 function PhoneIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      fill="none"
-      viewBox="0 0 16 16"
-    >
+    <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 16 16">
       <rect
         height="12"
         rx="1.25"
@@ -74,7 +70,13 @@ export default function AuthModal({ onClose }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [isChecking, setIsChecking] = useState(false);
-  const { step, goTo, completeAuth, setEmailStatus } = useAuthFlow();
+  const {
+    step,
+    email: authEmail,
+    goTo,
+    completeAuth,
+    setEmailStatus,
+  } = useAuthFlow();
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -103,7 +105,11 @@ export default function AuthModal({ onClose }) {
     <Modal
       key={step}
       labelledBy={
-        step === "email" ? "auth-modal-title" : "auth-temp-step-title"
+        step === "email"
+          ? "auth-modal-title"
+          : step === "login"
+            ? "login-step-title"
+            : "auth-temp-step-title"
       }
       onClose={onClose}
     >
@@ -124,11 +130,7 @@ export default function AuthModal({ onClose }) {
               Please sign in or sign up below.
             </p>
 
-            <form
-              className="mt-4"
-              noValidate
-              onSubmit={handleSubmit}
-            >
+            <form className="mt-4" noValidate onSubmit={handleSubmit}>
               <TextInput
                 autoComplete="email"
                 autoFocus
@@ -182,6 +184,12 @@ export default function AuthModal({ onClose }) {
             </Button>
           </div>
         </>
+      ) : step === "login" ? (
+        <LoginStep
+          email={authEmail}
+          onBack={() => goTo("email")}
+          onForgot={() => undefined}
+        />
       ) : (
         <TempStepPlaceholder step={step} />
       )}
