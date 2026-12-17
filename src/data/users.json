@@ -1,0 +1,13 @@
+{
+  "users": [
+    {
+      "id": "u_1",
+      "email": "aanya@example.com",
+      "password": "Test@1234",
+      "firstName": "Aanya",
+      "lastName": "Kapoor",
+      "username": "aanya"
+    }
+  ],
+  "takenUsernames": ["aanya", "maya", "admin", "creator", "creators"]
+}
