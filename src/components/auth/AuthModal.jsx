@@ -12,7 +12,7 @@ import ForgotSentStep from "./ForgotSentStep.jsx";
 import LoginStep from "./LoginStep.jsx";
 import MobileStep from "./MobileStep.jsx";
 import OtpStep from "./OtpStep.jsx";
-import TempStepPlaceholder from "./TempStepPlaceholder.jsx";
+import ProfileModal from "../profile/ProfileModal.jsx";
 
 function PhoneIcon() {
   return (
@@ -126,6 +126,10 @@ export default function AuthModal({ onClose }) {
     }
   }
 
+  if (step === "profile") {
+    return <ProfileModal />;
+  }
+
   return (
     <Modal
       key={step}
@@ -142,7 +146,7 @@ export default function AuthModal({ onClose }) {
                   ? "forgot-reset-title"
                   : step === "otp"
                     ? "otp-step-title"
-                    : "auth-temp-step-title"
+                    : "auth-modal-title"
       }
       onClose={onClose}
     >
@@ -257,7 +261,7 @@ export default function AuthModal({ onClose }) {
       ) : step === "otp" ? (
         <OtpStep mobile={authMobile} onBack={() => goTo("mobile")} />
       ) : (
-        <TempStepPlaceholder step={step} />
+        null
       )}
     </Modal>
   );

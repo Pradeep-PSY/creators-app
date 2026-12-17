@@ -3,7 +3,13 @@ import { useEffect, useRef } from "react";
 const focusableSelector =
   'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 
-export default function Modal({ children, labelledBy, onClose }) {
+export default function Modal({
+  children,
+  labelledBy,
+  onClose,
+  dismissible = true,
+  size = "auth",
+}) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -18,8 +24,10 @@ export default function Modal({ children, labelledBy, onClose }) {
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
+        if (dismissible) {
+          event.preventDefault();
+          onClose();
+        }
         return;
       }
 
@@ -49,13 +57,13 @@ export default function Modal({ children, labelledBy, onClose }) {
       document.removeEventListener("keydown", handleKeyDown);
       previousFocus?.focus?.();
     };
-  }, [onClose]);
+  }, [dismissible, onClose]);
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-white/40 p-4 backdrop-blur-md"
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (dismissible && event.target === event.currentTarget) {
           onClose();
         }
       }}
@@ -64,7 +72,9 @@ export default function Modal({ children, labelledBy, onClose }) {
         ref={dialogRef}
         aria-labelledby={labelledBy}
         aria-modal="true"
-        className="max-h-[calc(100dvh-32px)] w-full max-w-[480px] overflow-y-auto rounded-3xl border border-border bg-surface shadow-xl shadow-black/10 focus:outline-none"
+        className={`max-h-[calc(100dvh-32px)] w-full ${
+          size === "profile" ? "max-w-[376px]" : "max-w-[480px]"
+        } overflow-y-auto rounded-3xl border border-border bg-surface shadow-xl shadow-black/10 focus:outline-none`}
         role="dialog"
         tabIndex={-1}
       >
