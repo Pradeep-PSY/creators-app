@@ -16,18 +16,8 @@ export default function UnsavedChangesModal({
     : kind === "availability"
       ? "You changed your weekly hours. Save them before you switch to Pricing, or they'll be lost."
       : "You changed your pricing. Save them before you switch to Availability, or they'll be lost.";
-  const saveLabel = leaving
-    ? kind === "availability"
-      ? "Save and leave"
-      : "Save and leave"
-    : kind === "availability"
-      ? "Save availability"
-      : "Save pricing";
-  const keepLabel = leaving
-    ? "Keep editing"
-    : kind === "availability"
-      ? "Stay on Availability"
-      : "Stay on Pricing";
+  const saveLabel = leaving ? "Save and leave" : "Save pricing";
+  const isAvailability = kind === "availability";
 
   return (
     <div
@@ -41,28 +31,30 @@ export default function UnsavedChangesModal({
       >
         <h2 className="text-lg font-semibold">{title}</h2>
         <p className="mt-3 text-sm leading-5 text-ink-muted">{text}</p>
-        <div className="mt-6 grid gap-2 sm:grid-cols-3">
+        <div className={`mt-6 grid gap-3 ${isAvailability ? "grid-cols-2" : "sm:grid-cols-3"}`}>
           <button
-            className="min-h-10 rounded-lg px-3 text-sm text-ink"
+            className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-strong"
             onClick={onDiscard}
             type="button"
           >
             Discard
           </button>
           <button
-            className="min-h-10 rounded-lg bg-ink-strong px-3 text-sm text-surface"
+            className="min-h-11 rounded-lg bg-ink-strong px-3 text-sm font-medium text-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-strong"
             onClick={onSave}
             type="button"
           >
-            {saveLabel}
+            {isAvailability ? "Save Availability" : saveLabel}
           </button>
-          <button
-            className="min-h-10 rounded-lg bg-surface-soft px-3 text-sm"
-            onClick={onKeep}
-            type="button"
-          >
-            {keepLabel}
-          </button>
+          {!isAvailability ? (
+            <button
+              className="min-h-10 rounded-lg bg-surface-soft px-3 text-sm"
+              onClick={onKeep}
+              type="button"
+            >
+              {leaving ? "Keep editing" : "Stay on Pricing"}
+            </button>
+          ) : null}
         </div>
       </section>
     </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar.jsx";
 import TimeTravelPanel from "./TimeTravelPanel.jsx";
@@ -6,10 +6,18 @@ import MeetingNotifications from "./MeetingNotifications.jsx";
 
 export default function DashboardLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [navigationGuard, setNavigationGuard] = useState(null);
+  const registerNavigationGuard = useCallback((guard) => {
+    setNavigationGuard(() => guard || null);
+  }, []);
 
   return (
     <div className="min-h-screen bg-surface font-inter text-ink">
-      <Sidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <Sidebar
+        onClose={() => setDrawerOpen(false)}
+        onNavigate={(path) => (navigationGuard ? navigationGuard(path) : true)}
+        open={drawerOpen}
+      />
       <header className="sticky top-0 z-30 flex h-14 items-center border-b border-card-border bg-surface px-4 lg:hidden">
         <button
           aria-label="Open navigation"
@@ -21,7 +29,7 @@ export default function DashboardLayout() {
         </button>
       </header>
       <main className="min-h-[calc(100vh-56px)] lg:ml-[240px] lg:min-h-screen">
-        <Outlet />
+        <Outlet context={{ registerNavigationGuard }} />
       </main>
       <TimeTravelPanel />
       <MeetingNotifications />

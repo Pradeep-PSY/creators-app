@@ -50,7 +50,7 @@ function InitialAvatar({ name, photo, size = "md" }) {
   );
 }
 
-function Section({ label, links }) {
+function Section({ label, links, onNavigate }) {
   return (
     <div className="mt-5">
       <p className="mb-2 px-3 text-[11px] font-medium tracking-wide text-ink-faint">
@@ -68,6 +68,7 @@ function Section({ label, links }) {
             }
             end={to === "/dashboard"}
             key={to}
+            onClick={(event) => onNavigate(event, to)}
             to={to}
           >
             <span>{text}</span>
@@ -83,7 +84,7 @@ function Section({ label, links }) {
   );
 }
 
-export default function Sidebar({ open, onClose }) {
+export default function Sidebar({ open, onClose, onNavigate }) {
   const navigate = useNavigate();
   const { reset } = useDashboardData();
   const [session, setSessionState] = useState(null);
@@ -113,6 +114,14 @@ export default function Sidebar({ open, onClose }) {
   const email = session?.email || "aanya@example.com";
   const username = session?.username || "aanya";
 
+  function handleNavigation(event, path) {
+    if (!onNavigate(path)) {
+      event.preventDefault();
+      return;
+    }
+    if (open) onClose();
+  }
+
   return (
     <>
       {open ? (
@@ -135,6 +144,7 @@ export default function Sidebar({ open, onClose }) {
 
         <NavLink
           className="mt-4 block rounded-xl border border-card-border bg-surface p-3"
+          onClick={(event) => handleNavigation(event, "/dashboard")}
           to="/dashboard"
         >
           <p className="text-[10px] font-medium text-ink-faint">YOUR WEBSITE</p>
@@ -147,9 +157,13 @@ export default function Sidebar({ open, onClose }) {
           </div>
         </NavLink>
 
-        <Section label="OVERVIEW" links={overview} />
-        <Section label="MAIN" links={mainLinks} />
-        <Section label="MORE" links={moreLinks} />
+        <Section
+          label="OVERVIEW"
+          links={overview}
+          onNavigate={handleNavigation}
+        />
+        <Section label="MAIN" links={mainLinks} onNavigate={handleNavigation} />
+        <Section label="MORE" links={moreLinks} onNavigate={handleNavigation} />
 
         <div className="mt-auto" ref={menuRef}>
           {menuOpen ? (

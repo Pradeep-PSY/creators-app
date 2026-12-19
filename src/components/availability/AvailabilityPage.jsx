@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { getSession } from "../../lib/mockApi.js";
 import { useDashboardData } from "../../context/DashboardDataContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -15,6 +15,7 @@ function clone(value) {
 
 export default function AvailabilityPage() {
   const navigate = useNavigate();
+  const { registerNavigationGuard } = useOutletContext();
   const { state, updateState } = useDashboardData();
   const { pushToast } = useToast();
   const [draft, setDraft] = useState(null);
@@ -40,6 +41,17 @@ export default function AvailabilityPage() {
     () => Boolean(draft && saved && JSON.stringify(draft) !== JSON.stringify(saved)),
     [draft, saved],
   );
+
+  const guardNavigation = useCallback((path) => {
+    if (!dirty) return true;
+    setGuard({ leaving: true, path });
+    return false;
+  }, [dirty]);
+
+  useEffect(() => {
+    registerNavigationGuard(guardNavigation);
+    return () => registerNavigationGuard(null);
+  }, [guardNavigation, registerNavigationGuard]);
 
   useEffect(() => {
     if (!dirty) return undefined;
@@ -72,11 +84,7 @@ export default function AvailabilityPage() {
   }
 
   function navigateAway(path) {
-    if (dirty) {
-      setGuard({ leaving: true, path });
-    } else {
-      navigate(path);
-    }
+    if (guardNavigation(path)) navigate(path);
   }
 
   function switchTab(tab) {
@@ -137,13 +145,8 @@ export default function AvailabilityPage() {
           kind="availability"
           leaving={guard.leaving}
           onDiscard={discardAndContinue}
-          onKeep={() => setGuard(null)}
           onSave={() => {
-            if (guard.leaving) {
-              saveAvailability(() => navigate(guard.path));
-            } else {
-              saveAvailability(() => navigate(guard.path));
-            }
+            saveAvailability(() => navigate(guard.path));
             setGuard(null);
           }}
         />

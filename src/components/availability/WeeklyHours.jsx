@@ -1,4 +1,5 @@
 import { useState } from "react";
+import TimeDropdown from "./TimeDropdown.jsx";
 
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const times = [
@@ -23,6 +24,14 @@ function RangeEditor({ range, ranges, onCancel, onSave }) {
   const [error, setError] = useState("");
   const used = ranges.filter((item) => item !== range);
 
+  function isTimeInUse(time) {
+    const minutes = toMinutes(time);
+    return used.some((item) => {
+      const [usedStart, usedEnd] = item.split("–").map((part) => part.trim());
+      return minutes >= toMinutes(usedStart) && minutes <= toMinutes(usedEnd);
+    });
+  }
+
   function save() {
     if (toMinutes(end) <= toMinutes(start)) {
       setError("End time must be after start time.");
@@ -43,31 +52,25 @@ function RangeEditor({ range, ranges, onCancel, onSave }) {
   }
 
   return (
-    <div className="relative flex flex-wrap items-center gap-2 rounded-lg border border-card-border bg-surface p-2">
-      <select
-        aria-label="Start time"
-        className="min-h-10 rounded-lg border border-border px-2 text-sm"
-        onChange={(event) => setStart(event.target.value)}
+    <div className="relative flex flex-wrap items-center gap-1.5 rounded-xl bg-surface-sunken p-1.5">
+      <TimeDropdown
+        isUnavailable={isTimeInUse}
+        label="Start time"
+        onSelect={setStart}
+        times={times}
         value={start}
-      >
-        {times.map((time) => (
-          <option key={time} value={time}>{time}</option>
-        ))}
-      </select>
-      <span className="text-sm">–</span>
-      <select
-        aria-label="End time"
-        className="min-h-10 rounded-lg border border-border px-2 text-sm"
-        onChange={(event) => setEnd(event.target.value)}
+      />
+      <span className="px-0.5 text-sm text-ink-muted">–</span>
+      <TimeDropdown
+        isUnavailable={isTimeInUse}
+        label="End time"
+        onSelect={setEnd}
+        times={times}
         value={end}
-      >
-        {times.map((time) => (
-          <option key={time} value={time}>{time}</option>
-        ))}
-      </select>
+      />
       <button
         aria-label="Save time"
-        className="min-h-10 min-w-10 rounded-lg bg-ink-strong text-surface"
+        className="flex h-10 w-10 items-center justify-center rounded-lg bg-ink-strong text-surface"
         onClick={save}
         type="button"
       >
@@ -75,13 +78,114 @@ function RangeEditor({ range, ranges, onCancel, onSave }) {
       </button>
       <button
         aria-label="Cancel time edit"
-        className="min-h-10 min-w-10 rounded-lg border border-border"
+        className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted"
         onClick={onCancel}
         type="button"
       >
         ×
       </button>
       {error ? <p className="basis-full text-xs text-danger" role="alert">{error}</p> : null}
+    </div>
+  );
+}
+
+function formatDayList(dayNames) {
+  const shortNames = dayNames.map((day) => day.slice(0, 3));
+  if (shortNames.length < 2) return shortNames[0] || "";
+  if (shortNames.length === 2) return shortNames.join(" and ");
+  return `${shortNames.slice(0, -1).join(", ")} and ${shortNames[shortNames.length - 1]}`;
+}
+
+function CopyHoursPopover({
+  copyDay,
+  days,
+  draft,
+  onCancel,
+  onChange,
+  onCopy,
+  sourceName,
+}) {
+  const source = draft.weekly.find((day) => day.day === sourceName);
+  const targets = days
+    .filter((dayName) => dayName !== sourceName)
+    .map((dayName) => {
+      const day = draft.weekly.find((item) => item.day === dayName);
+      const identical =
+        day.enabled && JSON.stringify(day.ranges) === JSON.stringify(source.ranges);
+      return { dayName, day, identical };
+    });
+  const matchedDays = targets
+    .filter((item) => item.identical)
+    .map((item) => item.dayName);
+  const summary = source.ranges.join("  ·  ");
+  const selectionLabel =
+    copyDay.selected.length === 1
+      ? `Copy to ${copyDay.selected[0]}`
+      : `Copy to ${copyDay.selected.length} days`;
+
+  return (
+    <div className="absolute left-0 top-[calc(100%+6px)] z-40 w-[min(420px,calc(100vw-48px))] rounded-xl border border-card-border bg-surface p-4 text-left shadow-xl sm:left-auto sm:right-0">
+      <p className="text-sm font-semibold text-ink-strong">
+        Copy {sourceName}'s hours to
+      </p>
+      <p className="mt-1 text-xs text-ink-muted">{summary}</p>
+      {matchedDays.length > 0 ? (
+        <p className="mt-3 rounded-lg bg-panel px-3 py-2 text-xs leading-4 text-ink-muted">
+          {formatDayList(matchedDays)} already have these hours — nothing to copy there.
+        </p>
+      ) : null}
+      <div className="mt-3 grid gap-1">
+        {targets.map(({ dayName, day, identical }) => {
+          const label = !day.enabled ? "Turns it on" : identical ? "Same hours" : "";
+          return (
+            <label
+              className={`flex min-h-9 items-center gap-2 rounded-md px-1 text-xs ${
+                identical ? "text-muted-label" : "text-ink"
+              }`}
+              key={dayName}
+            >
+              <input
+                checked={identical || copyDay.selected.includes(dayName)}
+                className="h-4 w-4 accent-ink-strong"
+                disabled={identical}
+                onChange={(event) =>
+                  onChange((current) => ({
+                    ...current,
+                    selected: event.target.checked
+                      ? [...current.selected, dayName]
+                      : current.selected.filter((item) => item !== dayName),
+                  }))
+                }
+                type="checkbox"
+              />
+              {dayName}
+              {label ? (
+                <span className="ml-auto text-[11px] text-muted-label">{label}</span>
+              ) : null}
+            </label>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] leading-4 text-ink-subtle">
+        Replaces the hours on the days you pick.
+      </p>
+      <div className="mt-3 flex justify-end gap-2">
+        <button
+          className="min-h-9 rounded-lg px-3 text-xs text-ink-muted hover:bg-surface-soft"
+          onClick={onCancel}
+          type="button"
+        >
+          Cancel
+        </button>
+        <button
+          className="min-h-9 rounded-lg bg-ink-strong px-3 text-xs font-medium text-surface disabled:bg-save-disabled disabled:text-disabled-fg"
+          disabled={copyDay.selected.length === 0}
+          onClick={onCopy}
+          type="button"
+        >
+          {selectionLabel}
+        </button>
+      </div>
     </div>
   );
 }
@@ -109,9 +213,17 @@ export default function WeeklyHours({ draft, setDraft }) {
 
   function copyHours(sourceName) {
     const source = draft.weekly.find((day) => day.day === sourceName);
-    setCopyDay({ sourceName, selected: draft.weekly
-      .filter((day) => day.day !== sourceName && day.enabled && JSON.stringify(day.ranges) !== JSON.stringify(source.ranges))
-      .map((day) => day.day) });
+    setCopyDay({
+      sourceName,
+      selected: draft.weekly
+        .filter(
+          (day) =>
+            day.day !== sourceName &&
+            day.enabled &&
+            JSON.stringify(day.ranges) !== JSON.stringify(source.ranges),
+        )
+        .map((day) => day.day),
+    });
   }
 
   function applyCopy() {
@@ -191,58 +303,38 @@ export default function WeeklyHours({ draft, setDraft }) {
               <span className="text-sm text-muted-label">Unavailable</span>
             )}
             {day.enabled ? (
-              <button
-                className="min-h-9 text-left text-xs text-muted-label sm:text-center"
-                onClick={() => copyHours(day.day)}
-                type="button"
-              >
-                Copy
-              </button>
+              <div className="relative flex justify-start sm:justify-center">
+                <button
+                  className={`min-h-9 text-left text-xs sm:text-center ${
+                    copyDay?.sourceName === day.day
+                      ? "font-semibold text-ink-strong"
+                      : "text-muted-label"
+                  }`}
+                  onClick={() =>
+                    copyDay?.sourceName === day.day
+                      ? setCopyDay(null)
+                      : copyHours(day.day)
+                  }
+                  type="button"
+                >
+                  Copy
+                </button>
+                {copyDay?.sourceName === day.day ? (
+                  <CopyHoursPopover
+                    copyDay={copyDay}
+                    days={days}
+                    draft={draft}
+                    onCancel={() => setCopyDay(null)}
+                    onChange={setCopyDay}
+                    onCopy={applyCopy}
+                    sourceName={day.day}
+                  />
+                ) : null}
+              </div>
             ) : null}
           </div>
         ))}
       </div>
-      {copyDay ? (
-        <div className="mt-3 rounded-xl border border-card-border bg-surface p-4 shadow-lg">
-          <p className="text-sm font-semibold">Copy {copyDay.sourceName}'s hours to</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {days.filter((day) => day !== copyDay.sourceName).map((dayName) => {
-              const day = draft.weekly.find((item) => item.day === dayName);
-              const source = draft.weekly.find((item) => item.day === copyDay.sourceName);
-              const identical = day.enabled && JSON.stringify(day.ranges) === JSON.stringify(source.ranges);
-              const label = !day.enabled ? "Turns it on" : identical ? "Same hours" : "";
-              return (
-                <label className="flex min-h-9 items-center gap-2 text-xs text-ink-muted" key={dayName}>
-                  <input
-                    checked={copyDay.selected.includes(dayName)}
-                    disabled={identical}
-                    onChange={(event) => setCopyDay((current) => ({
-                      ...current,
-                      selected: event.target.checked
-                        ? [...current.selected, dayName]
-                        : current.selected.filter((item) => item !== dayName),
-                    }))}
-                    type="checkbox"
-                  />
-                  {dayName}
-                  {label ? <span className="ml-auto text-muted-label">{label}</span> : null}
-                </label>
-              );
-            })}
-          </div>
-          <div className="mt-4 flex justify-end gap-2">
-            <button className="min-h-10 rounded-lg px-3 text-sm" onClick={() => setCopyDay(null)} type="button">Cancel</button>
-            <button
-              className="min-h-10 rounded-lg bg-ink-strong px-3 text-sm text-surface disabled:bg-save-disabled disabled:text-disabled-fg"
-              disabled={copyDay.selected.length === 0}
-              onClick={applyCopy}
-              type="button"
-            >
-              Copy to {copyDay.selected.length === 1 ? copyDay.selected[0] : `${copyDay.selected.length} days`}
-            </button>
-          </div>
-        </div>
-      ) : null}
       <div className="mt-5 rounded-lg bg-panel p-4 text-xs leading-5 text-ink-muted">
         Changes to your hours only apply to new bookings — calls already booked won't change.
         Every request needs your approval, and unanswered requests expire after 48h or 2h before the call.
