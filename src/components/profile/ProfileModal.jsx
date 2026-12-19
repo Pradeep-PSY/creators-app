@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from "../../data/constants.js";
-import { isUsernameTaken, uploadPhoto } from "../../lib/mockApi.js";
+import { isUsernameTaken, setSession, uploadPhoto } from "../../lib/mockApi.js";
 import { usernameSuggestions } from "../../lib/validators.js";
 import { useAuthFlow } from "../../context/AuthFlowContext.jsx";
 import Button from "../ui/Button.jsx";
@@ -391,7 +391,7 @@ export default function ProfileModal() {
   const fieldId = useId();
   const usernameRef = useRef("");
   const navigate = useNavigate();
-  const { setProfileDraft } = useAuthFlow();
+  const { email, setProfileDraft } = useAuthFlow();
   const photo = useProfilePhoto();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -407,6 +407,15 @@ export default function ProfileModal() {
   const suggestions = usernameSuggestions(firstName, lastName).map(
     normalizeUsername,
   );
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -433,11 +442,22 @@ export default function ProfileModal() {
         return;
       }
 
-      setProfileDraft({
+      const photoDataUrl = await blobToDataUrl(photo.photoBlobRef.current);
+      const profileDraft = {
+        email,
         firstName,
         lastName,
         username: submittedUsername,
         photo: photo.photoBlobRef.current,
+        photoDataUrl,
+      };
+      setProfileDraft(profileDraft);
+      await setSession({
+        email,
+        profileComplete: true,
+        name: `${firstName} ${lastName}`,
+        username: submittedUsername,
+        photoDataUrl,
       });
       navigate("/website-preview");
     } finally {
