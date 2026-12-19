@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { login } from "../../lib/mockApi.js";
+import { useNavigate } from "react-router-dom";
+import { login, setSession } from "../../lib/mockApi.js";
 import { useAuthFlow } from "../../context/AuthFlowContext.jsx";
 import BackButton from "../ui/BackButton.jsx";
 import Button from "../ui/Button.jsx";
@@ -8,6 +9,7 @@ import PasswordInput from "../ui/PasswordInput.jsx";
 
 export default function LoginStep({ email, onBack, onForgot }) {
   const [password, setPassword] = useState("");
+  const navigate = useNavigate();
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { completeAuth } = useAuthFlow();
@@ -22,7 +24,18 @@ export default function LoginStep({ email, onBack, onForgot }) {
     try {
       const { ok } = await login(email, password);
       if (ok) {
-        completeAuth("email");
+        if (email.toLowerCase() === "aanya@example.com") {
+          await setSession({
+            email,
+            profileComplete: true,
+            name: "Aanya Kapoor",
+            username: "aanya",
+            photoDataUrl: "",
+          });
+          navigate("/dashboard");
+        } else {
+          completeAuth("email");
+        }
       } else {
         setError("Incorrect password. Try again or reset it.");
       }

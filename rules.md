@@ -24,7 +24,7 @@ These rules apply to every phase. If a phase prompt conflicts with this file, th
 ## 1. Stack and structure
 
 - React + Vite + Tailwind. Functional components, hooks, plain JS or TS (follow whatever the project already uses).
-- Routing: use `react-router-dom` **only if already installed**; otherwise ask. Routes: `/` (landing, auth modals open over it), `/website-preview`, `/dashboard` (empty placeholder only).
+- Routing: use `react-router-dom` **only if already installed**; otherwise ask. Routes: `/` (landing, auth modals open over it), `/website-preview`, `/dashboard` (= Bookings, see §9), `/dashboard/availability`, `/dashboard/pricing`, `/dashboard/past-calls`, `/call/:id` (placeholder), plus empty placeholder pages for the other sidebar items (§9.1).
 - Suggested structure (keep it, do not reorganise):
 
 ```
@@ -34,10 +34,15 @@ src/
     auth/          AuthModal, EmailStep, MobileStep, LoginStep, CreateAccountStep, ForgotPasswordStep, ForgotSentStep, OtpStep
     profile/       ProfileModal, PhotoCropModal, UploadFailedModal
     website/       WebsitePreviewPage, SitePreview, ThemePanel
+    dashboard/     DashboardLayout, Sidebar, UserMenu, Toast(+Provider), ToastNotification, TimeTravelPanel
+    bookings/      BookingsPage, IntroHero, SetupChecklist, StatCards, RequestCard, UpcomingRow, NextCallCard, AiAgentCard, BookingLinkCard, RequestDrawer, DeclineModal
+    availability/  AvailabilityPage, PageTabs, WeeklyHours, TimeRangeChip, TimeDropdown, CopyHoursPopover, UnavailableDays, AddUnavailableModal, BookingRules, BarterCard, UnsavedChangesModal, BookingPagePill
+    pricing/       PricingPage, PriceMatrix, BrandCallsCard, FanPreviewCard
   pages/           LandingPage
   context/         AuthFlowContext
   data/            users.json, constants.js
-  lib/             validators.js, mockApi.js
+  lib/             validators.js, mockApi.js, time.js (IST helpers), storage.js (localStorage wrapper), seed.js (relative-to-now seed)
+  hooks/           useNow (IST clock), useBookings, useAvailability, usePricing
 ```
 
 - **Mock API rule:** all fake backend logic lives in `lib/mockApi.js` as async functions with a small artificial delay (300-600 ms) and returns plain objects. Components never read the JSON directly.
@@ -231,11 +236,12 @@ forgot-sent  ── Back to Log In ──► login
 signup ── Create Account ──► profile
 mobile ── Send Code ──► otp ── Verify (code 482916) ──► profile
 profile ── Continue (all checks pass) ──► /website-preview
-website-preview ── Complete Building the Website / Skip to Dashboard ──► /dashboard (empty placeholder)
+website-preview ── Complete Building the Website / Skip to Dashboard ──► /dashboard (Bookings, first-time intro if setup incomplete)
+login (returning user, profile complete) ── Log In ──► /dashboard directly
 ```
 
 Back arrow = previous step (email chip `Edit` = back to `email` with value kept). "Use Email" on the mobile step returns to `email`.
-Every successful sign-in method (email login, create account, OTP, Google, Apple) ends at the **profile** step.
+Every successful sign-in method (create account, OTP, Google, Apple, and email login of a **new/incomplete** user) ends at the **profile** step. **Exception (updated in §9.2):** a returning user whose profile is already complete (e.g. seeded `aanya@example.com`) skips profile and website-preview and goes straight to `/dashboard`.
 
 ### Per-screen behaviour
 
@@ -287,7 +293,7 @@ Every successful sign-in method (email login, create account, OTP, Google, Apple
 **Website preview page** (`Here's your website`, `Preview and customize the look — you can always change this later.`)
 - Left: browser-window mock (3 grey dots, URL pill `creators.app/{username}`) containing a sample creator site (Maya Chen persona: profile card, highlights, feed with image grids, upcoming-event card, subscriptions). Static dummy content.
 - Right: `Make it yours` card with `Color` swatches (selected swatch has a dark ring) and `Font` list (selected option has a dark 2px border); below it a card with 3 feature lines (image icon, card icon, link icon).
-- Buttons: `Complete Building the Website` (accent) and `Skip to Dashboard` (soft). Both go to `/dashboard` (empty placeholder).
+- Buttons: `Complete Building the Website` (accent) and `Skip to Dashboard` (soft). Both go to `/dashboard` (Bookings page, §9).
 - Changing color/font updates the preview **live**.
 
 ---
@@ -301,7 +307,7 @@ Every successful sign-in method (email login, create account, OTP, Google, Apple
 - Disabled buttons use the `disabled` attribute (except `attention` state, which stays clickable).
 - Keep components small. No component over ~150 lines. No duplicated styles; extract to `ui/`.
 - No `console.log`, no dead code, no TODO left behind. Keep ESLint clean.
-- Do not store real passwords anywhere except the dummy JSON. Do not persist to localStorage unless a phase says so.
+- Do not store real passwords anywhere except the dummy JSON. localStorage is used **only** for the dummy data described in §9.2 (never for real passwords beyond the dummy JSON; the seeded dummy password stays in `users.json`).
 
 ---
 
@@ -312,3 +318,149 @@ Auth part 1 (`resources/`): `Landing_page`, `Signup_modal`, `singup_modal_with_e
 Profile part 2 (`New folder/`): `profile_completion_modal`, `entered_detail_enable_the_continue_button`, `username_is_taken_error`, `upload_profile_picture_warnig`, `profile_image_is_to_large_error`, `uploaded_image_modal`, `upload_failed_image_error`, `after_uploaded_image_profile_modal`, `after_clicking_continue_from_profile_section`.
 
 (Note: some file names are misspelled — `singup`, `warnig`. Use them as they are.)
+
+---
+
+# PART 2 — DASHBOARD (Bookings, Availability, Pricing)
+
+Everything below extends the rules above. §0 (anti-hallucination) still applies in full. Reference images for this part are in §12.
+
+## 9. Dashboard scope, shell and flow
+
+### 9.1 Shell (`DashboardLayout`, shown on every `/dashboard*` route)
+- **Sidebar** (fixed left, ≈ 240px, bg `panel` `#F5F6F9`): logo "Creators.app"; card **YOUR WEBSITE** (avatar with initials + `creators.app/{username}` + chevron); sections **OVERVIEW**: Home, **Bookings** (active = white bg `surface`), Messages, Analytics; **MAIN**: Brands & Work (red count badge `3`), DM Automation, Scheduling Posts; **MORE**: Wallet & Earnings, Learn & Earn; bottom **user card**: avatar, name, email (truncated), up/down chevrons.
+- User card shows the **logged-in user's** first+last name, email, and avatar (uploaded cropped photo if present, else initials). Clicking it opens a small menu with **Log out** and **Reset demo data** (only these two; dev convenience, keep it minimal and unobtrusive).
+- Only **Bookings** is built. Home, Messages, Analytics, Brands & Work, DM Automation, Scheduling Posts, Wallet & Earnings, Learn & Earn, Past calls and `/call/:id` are **simple placeholder pages** (page title + "Coming soon" line). Do not design anything for them.
+- On mobile (< 1024px) the sidebar becomes an off-canvas drawer opened by a hamburger in a slim top bar.
+
+### 9.2 State, persistence, setup logic
+- Persist to **localStorage** (wrap in try/catch, namespace `creators.`): `users` (profile-complete flag, photo data URL), `availability`, `pricing`, `unavailableDays`, `bookingRules`, `requests`, `upcoming`, `pastCalls`, `setup` (`{ hoursSaved, pricingSaved }`), `session`.
+- A user is **returning** when profile-complete flag = true. Seeded `aanya@example.com` is returning **with setup complete**. Any other email completes profile → website-preview → "Skip to Dashboard".
+- **Setup complete = hours saved AND pricing saved.** While incomplete, `/dashboard` renders the **first-time intro page**. Once complete it renders the **main Bookings page** (also on every later login). The AI-agent step is **"Coming soon"** (disabled, not counted in the "of 2 done" progress — see §10.1).
+- New (non-seeded) accounts start with an **empty** bookings list (no requests, no upcoming) once setup completes; show a simple empty-state line only if a section is empty (e.g. "No requests right now."). Seeded Aanya has the full dummy data of §11.
+- "Reset demo data" clears all `creators.*` keys and reloads the seed.
+
+### 9.3 Time (IST everywhere)
+- All schedules, countdowns, "Starts in…", "Respond in…", join gating and notifications use **Asia/Kolkata (UTC+5:30)**.
+- `lib/time.js`: `nowIST()` derived from the device clock using `Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', … })`; store instants as UTC ms and format via Intl. `useNow()` ticks **every second** and is the only clock source (never call `Date.now()` in components).
+- **Time-travel panel** (dev only, `import.meta.env.DEV`): tiny floating panel bottom-left with offset buttons (`+5 min`, `+30 min`, `+1 h`, `+1 day`, `Reset`). Adds an offset to `useNow()`. Not in screenshots, never shown in production build.
+- **Seed dates are relative to now (IST)**, not hard-coded to Oct 2026 (screenshots are from Oct 2026; today is later). Keep the **times of day, durations, prices and ordering** from screenshots and shift the **dates**: e.g. next call = now + 2h15m (rounded to :00/:30), others on the following days.
+
+## 10. Screen-by-screen behaviour
+
+### 10.1 First-time intro (`first_time_intro_page`)
+Header "Bookings" / "Get booked for 1:1 calls by fans and brands."
+- **Dark hero** (`ink-strong`, radius ≈ 20px): eyebrow `BOOKINGS · 1:1 CALLS` (`hero-eyebrow`), headline `Get paid for your time, and let brands come to you`, copy `Fans book paid video or voice calls with you. Brands book calls to talk collabs. You set the hours and prices — and approve every request.` (`hero-sub`), white button `Set up bookings ↗`, note `Takes about 3 minutes. Nothing goes live until you share your link.` Right side: tilted white card (Priya Sharma · `Video · 30 min · Thu 4:00 PM` · `₹1,500` · Decline / Accept) and a pill `Nike wants a collab call` with concentric circles. This art is **static, decorative** (non-interactive).
+- **Checklist card:** label `GET STARTED · 1 STEP + 1 OPTIONAL` (screenshot says "2 STEPS + 2 s OPTIONAL" — that is a design typo, use ours), progress bars + `{n} of 1 done`. Step 1 `Set your hours & prices` / `Pick when people can book you and what each call costs — all on one page.` / dark button `Set hours & prices`. Step 2 `Let AI take brand calls` + `Optional` pill / `Your AI agent talks in your voice, finds out budget and timeline, and sends you a summary.` — button shows **Coming soon** (disabled).
+- Both `Set up bookings` and `Set hours & prices` → `/dashboard/availability`.
+- Step 1 becomes done only when §9.2 "setup complete".
+
+### 10.2 Availability & pricing page (shared header for both tabs)
+- Top: `← Bookings` link, title **`Availability & pricing`**, subtitle `Set when people can book you, and what your calls cost.`
+- **Tabs `Availability | Pricing`** (pill tabs, active = dark `ink-strong` with white text). **Must appear on every availability and pricing screen** (design bug fix: some screenshots omit it).
+- Header right: timezone select `Asia/Kolkata (IST)` (single option, display only) + save button: Availability tab → `Save availability`; Pricing tab → `Save pricing`.
+- Floating bottom-right pill: `Your booking page  creator.link/{username}  [Copy]  [↗ Open]`. Copy copies the string (no toast beyond a transient "Copied" label swap). Open goes to a placeholder.
+- **Save button states:** disabled (`save-disabled` bg + `disabled-fg`) when there are no unsaved changes **and setup for that tab already saved**; **enabled from the start in first-time setup** (defaults prefilled, user can just save). Click → label `Saving…` (bg `ink`, disabled) ~800 ms → disabled again + bottom-center green toast `Availability saved` / `Your booked calls stay as they are` (for pricing: `Pricing saved` / same subline).
+- After the **first successful save of both tabs**, setup is complete. If user saves Availability first, nothing redirects; they can switch to Pricing. After saving the second one, stay on the page (do not auto-redirect); the intro disappears next time they open `/dashboard`.
+
+**Availability tab**
+- Left **Weekly hours** card: desc `Set when you're free. Fans and brands book from these hours — you approve every request. Brand calls follow your AI agent's hours while it's on.` Rows Mon–Sun: checkbox (`ink-strong`), day name, time-range chips (e.g. `10:00 AM – 1:00 PM`), `+` to add another range, `Copy` text link. Unchecked day shows `Unavailable` (`ink-faint`-ish `muted-label` color) and no chips. Defaults: Mon–Fri `10:00 AM – 1:00 PM` and `2:00 PM – 6:00 PM`, Sat `10:00 AM – 2:00 PM`, Sun off. Info note box (`panel`): `Changes to your hours only apply to new bookings — calls already booked won't change. Every request needs your approval, and unanswered requests expire after 48h or 2h before the call.`
+- **Time editor:** clicking a chip turns it into an inline editor: `start ▾ – end ▾`, dark ✓ button and ✕. Dropdown lists 30-minute steps; selected item has a ✓; times already used by other ranges of that day are greyed with `In use`; footer `Times already in your hours are greyed out.` **Anchor the dropdown directly under the trigger it belongs to** (screenshot shows it under the wrong row — design bug). Validate end > start; ranges must not overlap.
+- **Copy popover:** `Copy {Day}'s hours to` + summary of that day's hours, checkbox list of the other 6 days, Sunday (if off) labelled `Turns it on`, note `Replaces the hours on the days you pick.`, buttons `Cancel` / `Copy to N days` (N dynamic, singular `Copy to Saturday` when the only choice). **Default pre-checked: every day that is enabled AND whose hours differ** from the source day. Days with identical hours are disabled, labelled `Same hours`, and a banner appears: `Mon, Wed, Thu and Fri already have these hours — nothing to copy there.` (list is dynamic). While the popover is open the `Copy` link of that day is bold `ink-strong`. If nothing can be copied, `Copy to…` button is disabled.
+- **Right column:** 
+  - **Unavailable days** card: desc `No one can book you on these days. If your AI agent is on, it still takes brand calls.` Items like `OCT 15–18` / `Travelling` / `Unavailable all day` with ✕ remove; button `Add unavailable days`.
+  - **Booking rules** card: `Recommended settings — most creators keep these.` rows `Break between calls` (15 min), `Notice before a booking` (24 hours), `Book up to` (30 days ahead) as simple selects; link `Reset to recommended`. (Option lists: your reasonable choice, e.g. 0/15/30 min, 1/12/24/48 hours, 7/14/30/60 days — state your choice in your plan.)
+  - **Barter collaborations** card: description from screenshot; status line `Available to you — under 10,000 Instagram followers` (**must wrap**, never clip); note `AI never takes a barter call, even if your AI agent is on. You'll handle those yourself.` Toggle behaviour only if the screenshot shows one; otherwise static.
+- **Add unavailable days modal:** title `Add unavailable days`, sub `Pick the days you're not available. No one can book you on these days.`, ✕. Range-select calendar (`October 2026` style header with month nav, Mo–Su, past days greyed and unclickable, existing unavailable days shown disabled with note `Oct 15–18 is already unavailable (Travelling)`); selected range ends `ink-strong` circles, middle `border`. Summary bar (`range-bar` bg): `Tue, Oct 20 – Thu, Oct 22 · 3 days unavailable`. Input `Note for yourself (optional)` (placeholder `Goa shoot`). **Amber warning box** (bg `warn-bg`, text `warn-text`) appears only if booked calls fall in the range: `{n} booked calls fall on these days`, list each (`Ananya Rao  Wed, Oct 21 · 6:00 PM · Voice`), then `These calls stay booked. If you can't make one, cancel it from Upcoming — they'll get your booking link to pick another time.` Buttons `Cancel` / `Add unavailable days` (disabled until a range is picked). Calendar and dates are **dynamic from now (IST)**; the screenshot's October is only an example.
+- **Unsaved-changes guards** (compare current state vs last-saved snapshot; apply to weekly hours changes):
+  - Leaving to Bookings / any sidebar link / `← Bookings`: modal title `Save changes to availability?`, text `You changed your weekly hours. If you leave now, these changes won't be saved.`, buttons `Discard` (ghost) · `Save and leave` (primary) · `Keep editing` (soft).
+  - Switching to the Pricing tab: same title, text `You changed your weekly hours. Save them before you switch to Pricing, or they'll be lost.`, buttons `Discard` · `Save availability` · `Stay on Availability`.
+  - Pricing mirror (our design): title `Save changes to pricing?`, texts analogous (`…If you leave now, these changes won't be saved.` / `…Save them before you switch to Availability, or they'll be lost.`), buttons `Discard` · `Save and leave` / `Save pricing` · `Keep editing` / `Stay on Pricing`.
+  - Also block browser refresh/close with `beforeunload` when dirty.
+  - `Discard` reverts to last saved and continues the navigation.
+
+**Pricing tab** (not in screenshots — approved design, built from the same components)
+- Same header, tabs and floating booking pill as Availability.
+- Left card **Call prices**: desc `Set what each call costs. Turn a call type off if you don't offer it.` Matrix: rows `Video call`, `Voice call` (each with an on/off checkbox) × columns `15 min`, `30 min`, `60 min`; each cell a `₹` input (digits only). Defaults Video ₹1,000 / ₹1,500 / ₹2,800; Voice ₹800 / ₹1,200 / ₹2,200. Validation ₹100–₹50,000, inline `InlineError` `Enter an amount between ₹100 and ₹50,000.` Save disabled while invalid. At least one call type must stay on (else error `Keep at least one call type on.`). No platform-fee display.
+- Right cards: **Brand calls** (`Minimum budget` ₹ input, default ₹10,000, helper `Brands below this budget can't request a call.`) and **How fans see it** (small preview listing enabled durations with prices, formatted `₹1,500`, updating live).
+- Same typography, borders, radius and spacing as the Availability cards. Do not add any icon/illustration not already used elsewhere.
+
+### 10.3 Bookings main page (`main_landing_page`) — final layout = union of all screenshots
+- Title `Bookings`, sub `Manage 1:1 call requests from fans and brands, and your upcoming calls.` Header buttons (right): `Manage availability & Pricing` (outline → `/dashboard/availability`) and `Schedule a brand call` (dark; opens a simple placeholder modal/page "Coming soon" — nothing designed for it).
+- **4 stat cards**: `Total live streams`, `Total video calls`, `Total audio calls`, `Total bookings`, each with value and green `+N from last week`. Use **varied** numbers (screenshot shows 1,000 everywhere — placeholder): e.g. 42 / 128 / 76 / 246 with `+3`, `+12`, `+5`, `+20`. Static (not computed).
+- Below: **Brands | Fans** segmented tab (default **Fans**) on the left and `Past calls ›` link on the right. **This tab must appear on every Bookings screen** (including with the drawer open and during live-meeting state). 
+- Two-column area: left = lists, right (≈ 340px) = Next-call card + AI card + Booking-link card. On < 1024px the right column stacks below.
+- **NEEDS YOUR RESPONSE `{count chip}`** + `Unanswered requests expire after 48h, or 2h before the call`. **Request card:** avatar initial, name, `Video · 30 min` / `Voice · 15 min`, `@handle · First-time booking` or `Booked 2 calls before`, price on the right (Brands tab: budget like `₹25,000 budget` or `Barter`), amber pill `Respond in 22h` (live countdown to expiry = min(created+48h, slot start − 2h)), date row `Thu, Oct 8 · 4:00 – 4:30 PM`, optional line `1 other request for this time · the first one you accept gets the slot` (shown only when two pending requests share a slot), quoted message (card shows the short form, e.g. `"Excited to chat about my wellness routine — first time booking!"`; drawer shows the full text), `View details ›`, buttons `Decline` (outline) / `Accept` (dark). Selected (drawer-open) card gets a 1.5px `ink-strong` border. Expired requests disappear automatically.
+- **UPCOMING `{count chip}`**: rows with date tile (`TODAY 5` — `ink-strong` bg when today, otherwise `panel` bg like `WED 7`), `4:00–4:30 PM`, name, `Video · 30 min · ₹1,500`, `Details` button and `⋯` menu (menu items only if you can justify them from screenshots; otherwise `⋯` opens nothing — ask in your plan). Right-side status per §10.4. Sorted by start time. Call that ends moves to **Past calls**.
+- **Accept**: removes from Needs-response, inserts into Upcoming (sorted), shows green toast `Booked with Priya · Thu, Oct 8, 4:00 PM`. If another pending request has the **same slot**, it is removed (auto-declined silently) — keep it simple.
+- **Decline**: opens the Decline modal (§10.5); the card's inline `Decline` and the drawer `Decline` both use it.
+- **Brands tab**: same sections, data from §11.2; request-card layout identical to fan card, only the price slot differs. No other redesign.
+
+### 10.4 Next-call card, live states and notifications
+Next call = earliest upcoming call whose end is in the future. Let `t` = start − now (IST).
+| State | Condition | Card | Upcoming row right side |
+|---|---|---|---|
+| Waiting | t > 10 min | dark card: `Next call · in 2h 15m`, disabled button `Opens at 3:50 PM`, `You can join 10 minutes before the call.` | `Starts in 2h 15m` |
+| Join window | 0 < t ≤ 10 min | `Join call` enabled, green pill `Starts in 8 min` | green `Starts in 8 min` pill + `Join call` |
+| Live | now ≥ start | `Live now · Started 2 min ago`, red `Join now`, line `{Name} is waiting for you.` | red `Live` pill (`live-bg`/`live-fg`) + red `Join now` |
+- `Join call` / `Join now` / `Open lobby` → `/call/:id` (placeholder "Meeting room — coming soon").
+- **Toasts (top-right), only when the user is NOT on a Bookings route** (e.g. on Availability or placeholder pages), each shown once per call:
+  - At t ≤ 10 min: white card with eyebrow `STARTS IN 10 MIN`, title `Your call with Kabir is coming up`, sub `Kabir Singh · Video · 30 min`, actions `Remind me in 5 min` (re-shows after 5 min) and `Open lobby` (dark), ✕ close.
+  - At start: white card eyebrow `LIVE NOW`, title `Kabir is waiting — your call has started`, actions `Dismiss` and `Join now` (red `danger-btn`).
+  - Exact layout from `meeting_notification` and `meeting_started_notification` images.
+- When the call has ended (start + duration passed) it moves to Past calls and the next one becomes Next call.
+
+### 10.5 Request drawer and Decline flow
+- `View details ›` or clicking a request card opens a **right drawer** (≈ 420px, white, rounded left corners, floating with a small margin; the rest of the page incl. sidebar is dimmed with `black/20`, click on it or the **✕ at top-right of the drawer** closes it; Esc closes too). Contents: avatar, name, `@handle · Fan since Aug 2026`, pills (`First-time booking`, `Respond in 22h`), rows **Call** (`Video call · 30 min`), **When** (`Thu, Oct 8 · 4:00 – 4:30 PM IST` + conflict line when applicable), **Payment** (`₹1,500 paid` / `Held safely until you accept. Refunded to Priya automatically if you decline.`), box `Message from Priya` with quote, bottom `Decline` (red outline) / `Accept` (dark).
+- **Decline modal:** title `Decline Priya's request?`, sub `Thu, Oct 8 · 4:00 PM · Video · 30 min · ₹1,500`, ✕. `Reason` chips (single-select, default `I'm not available then`; others `Not something I offer`, `Fully booked this week`, `Other`). `Message for Priya (optional)` with helper `Priya will see this. A short note on why helps.`, textarea placeholder `e.g. "So sorry Priya, I'm travelling that day — would love to chat another time!"`, counter `0 / 300` (hard limit 300). Checked-by-default checkbox `Send my booking link so Priya can pick another time` + sub `They'll see your open times for the next 30 days.` Info row `Priya gets her ₹1,500 back automatically. The slot opens up for others.` Buttons `Cancel` / `Decline request` (`danger-btn`).
+- After confirm: close modal and drawer, remove card, bottom-center green toast `Request declined · Priya is refunded ₹1,500` with **Undo** (≈ 6 s window; Undo restores the request exactly as before).
+
+## 11. Dummy data (relative to now IST; times/prices from screenshots)
+
+### 11.1 Seeded account `aanya@example.com` (setup complete, username `aanya`, name Aanya Kapoor)
+Fan requests (Needs your response): 
+1. Priya Sharma · `@priya.wellness` · Video 30 min · ₹1,500 · first-time · slot = tomorrow+1 4:00–4:30 PM · message `Excited to chat about my wellness routine — first time booking! I'd love tips on building a morning habit.` · expires in ~22h.
+2. Rohan Mehta · `@rohan.lifts` · Voice 15 min · ₹800 · `Booked 2 calls before` · slot = day after Priya's, 11:00–11:15 AM · card quote `Quick fitness Q&A, following up on your last reel.` · expires ~40h.
+3. Neha Verma · `@neha.reads` · Video 30 min · ₹1,500 · **same slot as Priya** (so Priya's card shows `1 other request for this time…`) · expires ~40h. The count chip therefore shows 3 (screenshots show 2; accepted deviation). Accepting either auto-removes the other (§10.3).
+Upcoming: Kabir Singh (next call; start = now + 2h15m rounded to :30, Video 30 min ₹1,500), Ananya Rao (+2 days 6:00–6:15 PM, Voice 15 min ₹800), Meera Iyer (+5 days 12:00–12:30 PM, Video 30 min ₹1,500). Also seed **Mamaearth** (brand, Video, +3 days 2:00 PM) so the Add-unavailable warning example can appear for a range covering it.
+Past calls: 2 dummy items (placeholder page lists them simply).
+
+### 11.2 Brands tab
+Requests: Zomato (`Video · 30 min`, `₹25,000 budget`, collab message), Lenskart (`Voice · 15 min`, `₹15,000 budget`), Nike (`Video · 30 min`, `Barter`). Each with `@brand-handle`, `Respond in Nh`, slot, short message. Upcoming (brands): Mamaearth. AI card text: `Your AI agent spoke with 2 brands — Zomato and Lenskart` + `View all ›` (→ placeholder).
+
+### 11.3 Booking-link card
+`Your booking link` / `One link for everyone — bio, stories, emails, media kit. Fans and brands book from the same hours and tell us who they are when booking.` / link `creator.link/{username}` / `Copy` / `Preview booking page` (placeholder).
+
+## 12. Dashboard tokens (add to §2.1 set; sampled from zip 3 screenshots)
+
+| Token | Hex | Used for |
+|---|---|---|
+| `panel` | `#F5F6F9` | Sidebar bg (active item: white + 1px `card-border`), soft panels, count chips, step chips, message boxes, note boxes, unavailable-day items, tab container |
+| `card-border` | `#F0EFF2` | Dashboard card border (1px) |
+| `track` | `#E2E0E6` | Progress bars, calendar range middle (same as `border`) |
+| `range-bar` | `#F3F2F0` | Selected-range summary bar |
+| `save-disabled` | `#ECEAE7` | Disabled Save button background |
+| `saving` | `#353241` | `Saving…` button bg (= `ink`) |
+| `danger-btn` | `#D94848` | Join now / Decline request / live-now toast button |
+| `danger-btn-dark` | `#BE2828` | Pressed/hover shade of the above |
+| `badge-red` | `#E85F63` | Sidebar red count badge |
+| `live-bg` | `#EAFAF0` | Live / starts-soon pill background |
+| `live-fg` | `#2E9260` | Live pill text, availability-saved toast bg |
+| `toast-ok` | `#1A9E58` | Request-declined toast bg |
+| `delta-up` | `#339933` | `+12 from last week` text |
+| `warn-bg` | `#FFF4E5` | Amber warning box and `Respond in` pill background (screenshot pill bg could not be sampled cleanly; use this and compare) |
+| `warn-text` | `#B06810` | Amber warning text, `Respond in 22h` pill text |
+| `hero-bg` | `#18171D` | Dark hero / next-call card (= `ink-strong`) |
+| `hero-btn-bg` | `#24232A` | Disabled `Opens at …` button on dark card |
+| `hero-chip` | `#414047` | Pill on dark card |
+| `hero-sub` | `#C8C7D0` | Hero supporting copy |
+| `hero-eyebrow` | `#AAA8B4` | Hero eyebrow |
+| `muted-label` | `#8A8A96` | `Copy` link, `Unavailable` label |
+
+Backdrop for dashboard modals: solid `black/40` (no blur) — differs from auth modals.
+Dashboard font: **Inter** (assume; compare with screenshots and report if it looks like Geist). Cards: radius ≈ 16px, 1px `card-border`. Buttons keep §3 variants plus `danger` (`danger-btn`) and `outline` (white, 1px `border`).
+Toasts: bottom-center for action results (saved/declined/booked), top-right for meeting notifications. Auto-dismiss ≈ 4s (declined toast ≈ 6s for Undo).
+
+## 13. Screenshot index — Dashboard part (`9316cc13-New_folder.zip` + `continuation_part.txt`)
+`first_time_intro_page`, `main_landing_page`, `detail_right_side_panel_of_users`, `decline_modal`, `decline_success_msg`, `meeting_notification`, `meeting_started_notification`, `meeting_started_UI_Join_now`, `availability_setting_UI`, `availability_time_dropdown`, `copy_hours_to_others_day`, `copy_hours_matched_with_others_day`, `add_unavialable_days`, `saving_button`, `availability_saved_msg`, `availability_pricing_tabs`, `switch_tab_for_brands_and_fans`, `creator_try_to_move_main_dashboard_without_saving_weekly_hours`, `switching_to_pricing_without_saving_changes`.
+(Misspellings `unavialable` and `availability_setting_UI` are real file names.) Known design bugs, fixed in code per §10: missing Availability|Pricing tabs, missing Brands|Fans tab, wrongly anchored time dropdown, clipped barter text, `2 s OPTIONAL` typo, `creator.link/aisha` hard-coded, all-1,000 stats, October dates.
