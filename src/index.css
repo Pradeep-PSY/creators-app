@@ -24,6 +24,28 @@
   --color-badge: #353241;
   --color-accent: #592eff;
 
+  --color-panel: #f5f6f9;
+  --color-card-border: #f0eff2;
+  --color-track: #e2e0e6;
+  --color-range-bar: #f3f2f0;
+  --color-save-disabled: #eceae7;
+  --color-saving: #353241;
+  --color-danger-btn: #d94848;
+  --color-danger-btn-dark: #be2828;
+  --color-badge-red: #e85f63;
+  --color-live-bg: #eafaf0;
+  --color-live-fg: #2e9260;
+  --color-toast-ok: #1a9e58;
+  --color-delta-up: #339933;
+  --color-warn-bg: #fff4e5;
+  --color-warn-text: #b06810;
+  --color-hero-bg: #18171d;
+  --color-hero-btn-bg: #24232a;
+  --color-hero-chip: #414047;
+  --color-hero-sub: #c8c7d0;
+  --color-hero-eyebrow: #aaa8b4;
+  --color-muted-label: #8a8a96;
+
   --color-wire-nav: #f5f5f5;
   --color-wire-page: #fafafa;
   --color-wire-logo: #bfbfbf;
@@ -98,6 +120,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  overflow-x: hidden;
 }
 
 #root {
