@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { setSession } from "../../lib/mockApi.js";
 import { useAuthFlow } from "../../context/AuthFlowContext.jsx";
 import Button from "../ui/Button.jsx";
 import PreviewFeatures from "./PreviewFeatures.jsx";
@@ -26,9 +27,18 @@ function BrowserFrame({ username }) {
   );
 }
 
-function ActionButtons() {
+function ActionButtons({ profileDraft }) {
   const navigate = useNavigate();
-  const onContinue = () => navigate("/dashboard");
+  const onContinue = async () => {
+    await setSession({
+      email: profileDraft.email || "",
+      profileComplete: true,
+      name: `${profileDraft.firstName || ""} ${profileDraft.lastName || ""}`.trim(),
+      username: profileDraft.username || "",
+      photoDataUrl: profileDraft.photoDataUrl || "",
+    });
+    navigate("/dashboard");
+  };
 
   return (
     <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -73,7 +83,7 @@ export default function WebsitePreviewPage() {
       </div>
 
       <div className="mx-auto max-w-[1440px]">
-        <ActionButtons />
+        <ActionButtons profileDraft={profileDraft} />
       </div>
     </main>
   );
